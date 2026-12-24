@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>GreenGrid Energy Dashboard</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f1f5f9;
+            margin: 0;
+            color: #1e293b;
+        }
+
+        header {
+            background: #14532d;
+            color: white;
+            padding: 25px;
+            text-align: center;
+        }
+
+        .container {
+            max-width: 1100px;
+            margin: 30px auto;
+            padding: 0 20px;
+        }
+
+        .summary {
+            display: grid;
+            grid-template-columns:
+                repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+        }
+
+        .card {
+            background: white;
+            padding: 25px;
+            border-radius: 10px;
+            text-align: center;
+            box-shadow: 0 2px 8px #ddd;
+        }
+
+        .card h2 {
+            color: #15803d;
+            font-size: 32px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background: white;
+            margin-top: 30px;
+        }
+
+        th, td {
+            padding: 15px;
+            border-bottom: 1px solid #ddd;
+            text-align: left;
+        }
+
+        th {
+            background: #166534;
+            color: white;
+        }
+
+        .Operational {
+            color: green;
+            font-weight: bold;
+        }
+
+        .Warning {
+            color: #b45309;
+            font-weight: bold;
+        }
+
+        .Offline {
+            color: red;
+            font-weight: bold;
+        }
+
+        footer {
+            text-align: center;
+            margin-top: 30px;
+            padding: 20px;
+        }
+
+        .table-wrapper {
+            overflow-x: auto;
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <h1>☀️ GreenGrid Energy</h1>
+    <p>Solar Farm Operations & Reliability Portal</p>
+</header>
+
+<div class="container">
+
+    <div class="summary">
+
+        <div class="card">
+            <h3>Total Facilities</h3>
+            <h2>{{ summary.total_facilities }}</h2>
+        </div>
+
+        <div class="card">
+            <h3>Total Generation</h3>
+            <h2>{{ summary.total_generation }} kW</h2>
+        </div>
+
+        <div class="card">
+            <h3>Offline Facilities</h3>
+            <h2>{{ summary.offline_facilities }}</h2>
+        </div>
+
+    </div>
+
+    <h2>Solar Facility Status</h2>
+
+    <div class="table-wrapper">
+    <table>
+
+        <tr>
+            <th>Solar Facility</th>
+            <th>Generation</th>
+            <th>Target</th>
+            <th>Status</th>
+        </tr>
+
+        {% for plant in facilities %}
+
+        <tr>
+            <td>{{ plant.name }}</td>
+            <td>{{ plant.generation }} kW</td>
+            <td>{{ plant.target }} kW</td>
+
+            <td class="{{ plant.status }}">
+                {{ plant.status }}
+            </td>
+        </tr>
+
+        {% endfor %}
+
+    </table>
+    </div>
+
+</div>
+
+<footer>
+    <p>Application Version: {{ version }}</p>
+    <p>Application Health:
+       <strong id="health-status">Checking...</strong>
+    </p>
+</footer>
+
+<script>
+async function checkHealth() {
+    const indicator = document.getElementById("health-status");
+
+    try {
+        const response = await fetch("/health");
+        const data = await response.json();
+
+        indicator.textContent =
+            response.ok && data.status === "healthy"
+                ? "Healthy"
+                : "Unhealthy";
+    } catch (error) {
+        indicator.textContent = "Unavailable";
+    }
+}
+
+checkHealth();
+setInterval(checkHealth, 10000);
+</script>
+
+</body>
+</html>
