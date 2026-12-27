@@ -1,0 +1,82 @@
+name: GreenGrid CD
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: greengrid-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy to EC2
+    runs-on: [self-hosted, linux, x64]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: |
+          docker build -t greengrid:${{ github.sha }} .
+
+      - name: Transfer Docker image to EC2
+        run: |
+          docker save greengrid:${{ github.sha }} | \
+          ssh -i /home/greengrid-runner/.ssh/greengrid_deploy \
+          -o BatchMode=yes \
+          ec2-user@3.110.134.248 \
+          "docker load"
+
+      - name: Deploy and verify health
+        env:
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          ssh -i /home/greengrid-runner/.ssh/greengrid_deploy \
+          -o BatchMode=yes \
+          ec2-user@3.110.134.248 \
+          "IMAGE_TAG=$IMAGE_TAG bash -s" <<'REMOTE'
+          set -e
+
+          NEW_IMAGE="greengrid:${IMAGE_TAG}"
+
+          OLD_IMAGE=$(docker inspect \
+            --format='{{.Config.Image}}' \
+            greengrid-app 2>/dev/null || true)
+
+          docker rm -f greengrid-app 2>/dev/null || true
+
+          docker run -d \
+            --name greengrid-app \
+            --restart unless-stopped \
+            -p 127.0.0.1:5000:5000 \
+            "$NEW_IMAGE"
+
+          sleep 5
+
+          if ! curl -fsS http://127.0.0.1:5000/health; then
+            echo "Health check failed. Rolling back."
+
+            docker rm -f greengrid-app || true
+
+            if [ -n "$OLD_IMAGE" ]; then
+              docker run -d \
+                --name greengrid-app \
+                --restart unless-stopped \
+                -p 127.0.0.1:5000:5000 \
+                "$OLD_IMAGE"
+            fi
+
+            exit 1
+          fi
+
+          echo "Deployment successful."
+          REMOTE
+
+      - name: Verify public application
+        run: |
+          curl --fail --silent --show-error \
+            http://3.110.134.248/health
