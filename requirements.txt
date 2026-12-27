@@ -9,6 +9,7 @@ Jinja2==3.1.6
 MarkupSafe==3.0.4
 packaging==26.4
 pluggy==1.7.0
+prometheus_client==0.27.0
 Pygments==2.21.1
 pytest==9.2.0
 tomli==2.5.0
